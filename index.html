@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ilvespeli 10</title>
+<style>
+body {
+  margin: 0;
+  background: #b9e8ff;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+h1 { color: #245c25; }
+canvas {
+  background: linear-gradient(#8ed7ff 70%, #55a83c 70%);
+  border: 4px solid #245c25;
+  max-width: 95%;
+}
+button {
+  font-size: 20px;
+  padding: 12px;
+  margin: 5px;
+  border-radius: 12px;
+}
+</style>
+</head>
+<body>
+<h1>🐾 Ilvespeli 10 🐾</h1>
+<p>Kerää tähtiä ja väistä kiviä!</p>
+<canvas id="game" width="600" height="350"></canvas>
+<p id="info">Pisteet: 0</p>
+<button onclick="left=true">⬅️</button>
+<button onclick="jump()">⬆️ Hyppy</button>
+<button onclick="right=true">➡️</button>
+<button onclick="start()">Aloita uudelleen</button>
+<script>
+const c=document.getElementById("game");
+const ctx=c.getContext("2d");
+let cat={x:60,y:260,vy:0};
+let stars=[], rocks=[], score=0, left=false,right=false,over=false;
+function jump(){if(cat.y>=260)cat.vy=-13;}
+function start(){
+ cat={x:60,y:260,vy:0};stars=[];rocks=[];score=0;over=false;
+}
+function draw(){
+ ctx.clearRect(0,0,600,350);
+ ctx.fillStyle="#55a83c";ctx.fillRect(0,280,600,70);
+ if(!over){
+  if(left)cat.x-=4;if(right)cat.x+=4;
+  cat.x=Math.max(0,Math.min(560,cat.x));
+  cat.vy+=0.6;cat.y+=cat.vy;
+  if(cat.y>260){cat.y=260;cat.vy=0;}
+  if(Math.random()<0.025)stars.push({x:600,y:235+Math.random()*35});
+  if(Math.random()<0.018)rocks.push({x:600});
+  stars.forEach(s=>s.x-=3);
+  rocks.forEach(r=>r.x-=4);
+  stars=stars.filter(s=>s.x>-20);
+  rocks=rocks.filter(r=>r.x>-30);
+  stars.forEach(s=>{if(Math.abs(s.x-cat.x-20)<22&&Math.abs(s.y-cat.y)<25){s.x=-100;score++;}});
+  rocks.forEach(r=>{if(Math.abs(r.x-cat.x-20)<25&&cat.y>230)over=true;});
+ }
+ ctx.font="40px Arial";ctx.fillText("🐱",cat.x,cat.y+35);
+ ctx.font="25px Arial";stars.forEach(s=>ctx.fillText("⭐",s.x,s.y));
+ rocks.forEach(r=>ctx.fillText("🪨",r.x,270));
+ ctx.fillStyle="#163b16";ctx.font="20px Arial";
+ ctx.fillText("Pisteet: "+score,15,25);
+ if(over){ctx.font="32px Arial";ctx.fillText("Peli päättyi!",210,150);}
+ document.getElementById("info").textContent="Pisteet: "+score;
+ requestAnimationFrame(draw);
+}
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft")left=true;
+ if(e.key==="ArrowRight")right=true;
+ if(e.key===" "||e.key==="ArrowUp")jump();
+});
+document.addEventListener("keyup",e=>{
+ if(e.key==="ArrowLeft")left=false;
+ if(e.key==="ArrowRight")right=false;
+});
+draw();
+</script>
+</body>
+</html>
