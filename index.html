@@ -1,4 +1,5 @@
-<!DOCTYPE html>
+
+DOCTYPE html>
 <html lang="fi">
 <head>
 <meta charset="UTF-8">
@@ -9,14 +10,15 @@ body{margin:0;text-align:center;background:#b9e8ff;font-family:Arial}
 h1{color:#245c25}
 canvas{width:95%;max-width:800px;background:#a5e5ff;border:4px solid #245c25;border-radius:12px}
 button{font-size:17px;padding:12px;margin:4px;border:0;border-radius:12px;background:#f4d35e;cursor:pointer}
+#stats{font-size:20px;font-weight:bold;color:#245c25}
 #shop{display:none;background:#fff2c9;border:3px solid #9a6b22;border-radius:15px;padding:12px;margin:10px auto;max-width:500px}
 </style>
 </head>
 <body>
 <h1>🐾 Ilvespeli 10 🐾</h1>
-<p>Kerää tähtiä, voita sudet ja tule metsän sankariksi!</p>
+<p>Kerää tähtiä ja voita sudet!</p>
+<p id="stats">⭐ 0 | ❤️ 3 | TASO 1/5</p>
 <canvas id="game" width="800" height="420"></canvas>
-<p id="stats">⭐ 0 | ❤️ 3</p>
 
 <div>
 <button onpointerdown="keys.left=true" onpointerup="keys.left=false" onpointerleave="keys.left=false">⬅️</button>
@@ -35,118 +37,222 @@ button{font-size:17px;padding:12px;margin:4px;border:0;border-radius:12px;backgr
 <button onclick="buy('fly',10)">🪽 Lentäminen – 10 ⭐</button>
 <button onclick="buy('attack',15)">⚡ Tehohyökkäys – 15 ⭐</button>
 <button onclick="buy('life',8)">❤️ Lisäelämä – 8 ⭐</button>
-<p><button onclick="toggleShop()">Sulje kauppa</button></p>
+<button onclick="toggleShop()">Sulje kauppa</button>
 </div>
 
 <script>
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
 const keys={left:false,right:false};
-let player,stars,wolves,score,lives,upgrades,gameOver,frame,shopOpen,attackTime;
+
+let player,stars,wolves,score,lives,upgrades;
+let level,levelStars,frame,attackTime;
+let gameOver,won,boss;
 
 function restart(){
  player={x:80,y:300,vy:0};
  stars=[];wolves=[];
  score=0;lives=3;
  upgrades={fly:false,attack:false};
- gameOver=false;frame=0;attackTime=0;
+ level=1;levelStars=0;frame=0;attackTime=0;
+ gameOver=false;won=false;boss=null;
  keys.left=false;keys.right=false;
+ document.getElementById("shop").style.display="none";
  updateStats();
 }
+
+function updateStats(){
+ document.getElementById("stats").textContent=
+ "⭐ "+score+" | ❤️ "+lives+" | TASO "+level+"/5 | Tähdet "+levelStars+"/5";
+ document.getElementById("money").textContent="Tähdet: "+score;
+}
+
 function jump(){
- if(!gameOver && player.y>=299)player.vy=-13;
+ if(!gameOver&&!won&&player.y>=299)player.vy=-13;
 }
+
 function attack(){
- if(!gameOver)attackTime=upgrades.attack?24:12;
+ if(!gameOver&&!won)attackTime=upgrades.attack?30:15;
 }
+
 function toggleShop(){
- shopOpen=!shopOpen;
- document.getElementById("shop").style.display=shopOpen?"block":"none";
+ const s=document.getElementById("shop");
+ s.style.display=s.style.display==="block"?"none":"block";
 }
+
 function buy(item,cost){
- if(score<cost){alert("Et tarvitsemasi tähdet vielä riitä! ⭐");return;}
- if(item==="fly"&&upgrades.fly){alert("Sinulla on jo lentokyky!");return;}
- if(item==="attack"&&upgrades.attack){alert("Sinulla on jo tehohyökkäys!");return;}
+ if(score<cost){alert("Et tarvitsemasi tähdet vielä riitä!");return;}
+ if(item!=="life"&&upgrades[item]){alert("Sinulla on jo tämä parannus!");return;}
  score-=cost;
  if(item==="life")lives++;
  else upgrades[item]=true;
  updateStats();
- document.getElementById("money").textContent="Tähdet: "+score;
 }
-function updateStats(){
- document.getElementById("stats").textContent="⭐ "+score+" | ❤️ "+lives+
- (upgrades.fly?" | 🪽 Lentäminen":"")+
- (upgrades.attack?" | ⚡ Tehohyökkäys":"");
- document.getElementById("money").textContent="Tähdet: "+score;
+
+function nextLevel(){
+ level++;
+ levelStars=0;
+ stars=[];
+ wolves=[];
+ frame=0;
+ boss=null;
+ updateStats();
 }
+
+function collectStar(s){
+ s.x=-100;
+ score++;
+ levelStars++;
+
+ if(level<5&&levelStars>=5){
+  nextLevel();
+ }else{
+  updateStats();
+ }
+}
+
 function draw(){
  ctx.clearRect(0,0,800,420);
- ctx.fillStyle="#8bd6ff";ctx.fillRect(0,0,800,420);
- ctx.fillStyle="#55a83c";ctx.fillRect(0,340,800,80);
+ ctx.fillStyle="#8bd6ff";
+ ctx.fillRect(0,0,800,420);
+
+ ctx.fillStyle="#55a83c";
+ ctx.fillRect(0,340,800,80);
  ctx.fillStyle="#327b35";
  for(let i=0;i<8;i++){
-  ctx.beginPath();ctx.arc(i*120+30,340,35,Math.PI,0);ctx.fill();
+  ctx.beginPath();
+  ctx.arc(i*120+30,340,35,Math.PI,0);
+  ctx.fill();
  }
- if(!gameOver&&!shopOpen){
-  frame++;
-  if(keys.left)player.x-=4;
-  if(keys.right)player.x+=4;
-  player.x=Math.max(0,Math.min(750,player.x));
-  player.vy+=0.6;
-  if(upgrades.fly&&player.vy>3)player.vy=3;
-  player.y+=player.vy;
-  if(player.y>300){player.y=300;player.vy=0;}
-  if(frame%90===0)stars.push({x:810,y:230+Math.random()*80});
-  if(frame%170===0)wolves.push({x:820,y:300});
-  stars.forEach(s=>s.x-=3);
-  wolves.forEach(w=>w.x-=2.5);
-  stars=stars.filter(s=>s.x>-30);
-  wolves=wolves.filter(w=>w.x>-60);
-  stars.forEach(s=>{
-   if(Math.abs(s.x-player.x-20)<30&&Math.abs(s.y-player.y)<35){
-    s.x=-100;score++;updateStats();
+
+ if(!gameOver&&!won){
+  if(document.getElementById("shop").style.display!=="block"){
+   frame++;
+
+   if(keys.left)player.x-=4;
+   if(keys.right)player.x+=4;
+   player.x=Math.max(0,Math.min(750,player.x));
+
+   player.vy+=0.6;
+   if(upgrades.fly&&player.vy>3)player.vy=3;
+   player.y+=player.vy;
+   if(player.y>300){player.y=300;player.vy=0;}
+
+   let starRate=Math.max(40,90-level*10);
+   let wolfRate=Math.max(65,170-level*20);
+
+   if(frame%starRate===0)stars.push({x:810,y:210+Math.random()*100});
+   if(frame%wolfRate===0&&level<5)wolves.push({x:820,y:300});
+
+   if(level===5&&!boss){
+    boss={x:680,hp:5};
    }
-  });
-  wolves.forEach(w=>{
-   if(attackTime>0&&Math.abs(w.x-player.x)<100){
-    w.x=-100;
-    score+=3;updateStats();
-   }else if(Math.abs(w.x-player.x)<32&&Math.abs(w.y-player.y)<35){
-    w.x=-100;lives--;updateStats();
-    if(lives<=0)gameOver=true;
+
+   stars.forEach(s=>s.x-=3+level*0.3);
+   wolves.forEach(w=>w.x-=2.5+level*0.4);
+
+   stars.forEach(s=>{
+    if(Math.abs(s.x-player.x-20)<30&&Math.abs(s.y-player.y)<35){
+     collectStar(s);
+    }
+   });
+
+   wolves.forEach(w=>{
+    if(w.x>-50&&attackTime>0&&Math.abs(w.x-player.x)<100){
+     w.x=-100;
+     score+=3;
+     updateStats();
+    }else if(w.x>-50&&Math.abs(w.x-player.x)<32&&Math.abs(w.y-player.y)<35){
+     w.x=-100;
+     lives--;
+     updateStats();
+     if(lives<=0)gameOver=true;
+    }
+   });
+
+   if(boss){
+    if(attackTime>0&&Math.abs(boss.x-player.x)<150){
+     boss.hp--;
+     attackTime=0;
+     if(boss.hp<=0){
+      boss=null;
+      won=true;
+     }
+    }
+
+    if(boss&&Math.abs(boss.x-player.x)<45&&Math.abs(player.y-300)<40){
+     lives--;
+     player.x=80;
+     updateStats();
+     if(lives<=0)gameOver=true;
+    }
    }
-  });
-  if(attackTime>0)attackTime--;
+
+   if(attackTime>0)attackTime--;
+  }
  }
+
  ctx.font="35px Arial";
  ctx.fillText("🐱",player.x,player.y+35);
+
  ctx.font="32px Arial";
  stars.forEach(s=>ctx.fillText("⭐",s.x,s.y));
  wolves.forEach(w=>ctx.fillText("🐺",w.x,w.y+35));
+
+ if(boss){
+  ctx.font="65px Arial";
+  ctx.fillText("🐺",boss.x,330);
+  ctx.font="22px Arial";
+  ctx.fillStyle="#a32222";
+  ctx.fillText("SUSIPOMO ❤️ "+boss.hp,540,245);
+ }
+
  if(attackTime>0){
   ctx.font="30px Arial";
   ctx.fillText("⚔️",player.x+35,player.y+10);
  }
- ctx.font="20px Arial";ctx.fillStyle="#173b16";
- ctx.fillText("Kerää tähtiä ja väistä susia!",15,28);
+
+ ctx.fillStyle="#173b16";
+ ctx.font="22px Arial";
+ ctx.fillText("TASO "+level+"/5",15,30);
+
+ if(level===5&&!won)ctx.fillText("Voita susipomo!",15,60);
+
  if(gameOver){
-  ctx.fillStyle="#fff";ctx.fillRect(220,140,360,120);
-  ctx.fillStyle="#a32222";ctx.font="36px Arial";
-  ctx.fillText("Peli päättyi!",290,190);
-  ctx.font="20px Arial";ctx.fillText("Paina Uusi peli",330,225);
+  ctx.fillStyle="white";
+  ctx.fillRect(200,140,400,120);
+  ctx.fillStyle="#a32222";
+  ctx.font="36px Arial";
+  ctx.fillText("Peli päättyi!",285,190);
+  ctx.font="20px Arial";
+  ctx.fillText("Paina Uusi peli",330,225);
  }
+
+ if(won){
+  ctx.fillStyle="white";
+  ctx.fillRect(130,130,540,150);
+  ctx.fillStyle="#245c25";
+  ctx.font="36px Arial";
+  ctx.fillText("VOITIT KAIKKI TASOT!",165,190);
+  ctx.font="25px Arial";
+  ctx.fillText("Olet metsän sankari! 🏆",245,235);
+ }
+
  requestAnimationFrame(draw);
 }
+
 document.addEventListener("keydown",e=>{
  if(e.key==="ArrowLeft")keys.left=true;
  if(e.key==="ArrowRight")keys.right=true;
  if(e.key===" "||e.key==="ArrowUp")jump();
  if(e.key.toLowerCase()==="x"||e.key.toLowerCase()==="z")attack();
 });
+
 document.addEventListener("keyup",e=>{
  if(e.key==="ArrowLeft")keys.left=false;
  if(e.key==="ArrowRight")keys.right=false;
 });
+
 restart();
 draw();
 </script>
